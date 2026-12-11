@@ -1,0 +1,15 @@
+{% extends 'tasks/base.html' %}
+
+{% block content %}
+    <h1>{{ task.title }}</h1>
+    
+    <p><strong>Опис:</strong></p>
+    <p style="background: #f4f4f4; padding: 10px;">{{ task.description|default:"Опис відсутній" }}</p>
+    
+    <p><strong>Статус:</strong> {{ task.get_status_display }}</p>
+    <p><strong>Дата створення:</strong> {{ task.created_at|date:"d.m.Y H:i" }}</p>
+    <p><strong>Останнє оновлення:</strong> {{ task.updated_at|date:"d.m.Y H:i" }}</p>
+
+    <br>
+    <a href="{% url 'task_list' %}">⬅ Назад до списку</a>
+{% endblock %}

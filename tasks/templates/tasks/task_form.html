@@ -1,0 +1,15 @@
+{% extends 'tasks/base.html' %}
+
+{% block content %}
+    <h1>Створити нову задачу</h1>
+
+    <form method="post">
+        {% csrf_token %} <!-- Обов'язковий захист від CSRF атак -->
+        
+        <!-- Django автоматично згенерує поля форми у вигляді параграфів -->
+        {{ form.as_p }}
+        
+        <button type="submit" style="padding: 5px 15px; cursor: pointer;">Зберегти задачу</button>
+        <a href="{% url 'task_list' %}" style="margin-left: 10px;">Скасувати</a>
+    </form>
+{% endblock %}

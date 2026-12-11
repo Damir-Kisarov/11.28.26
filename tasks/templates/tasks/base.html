@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Менеджер задач</title>
+    <!-- Тут можна пізніше підключити CSS (наприклад, Bootstrap) -->
+</head>
+<body>
+    <nav style="margin-bottom: 20px;">
+        <a href="{% url 'task_list' %}"><strong>Головна (Список задач)</strong></a> | 
+        <a href="{% url 'task_create' %}">Створити нову задачу</a>
+    </nav>
+
+    <hr>
+
+    <main>
+        {% block content %}
+        <!-- Сюди будуть вставлятися дані з інших шаблонів -->
+        {% endblock %}
+    </main>
+</body>
+</html>
