@@ -1,0 +1,103 @@
+/* Змінюємо загальний фон */
+body {
+    background-color: #f4f6f9 !important;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+/* Шапка сайту */
+#header {
+    background: linear-gradient(90deg, #1e3c72 0%, #2a5298 100%) !important;
+    color: white !important;
+    padding: 15px 40px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+}
+
+#branding h1, #branding h1 a:link, #branding h1 a:visited {
+    color: #ffffff;
+    font-weight: 600;
+}
+
+/* Бічна панель зліва (Моделі) */
+#nav-sidebar {
+    background-color: #ffffff !important;
+    border-right: 1px solid #e0e0e0;
+}
+
+#nav-sidebar .current-model {
+    background-color: #e3f2fd !important;
+    border-left: 4px solid #2a5298;
+}
+
+/* Заголовки блоків (Modules) */
+.module h2, .module caption, .inline-group h2 {
+    background: #2a5298 !important;
+    color: white !important;
+    padding: 10px;
+    border-radius: 5px 5px 0 0;
+}
+
+/* Картки та бокси */
+.module, .inline-group {
+    background: #ffffff;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    overflow: hidden;
+    border: 1px solid #e0e0e0;
+    margin-bottom: 20px;
+}
+
+/* Таблиці */
+#result_list {
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+#result_list thead th {
+    background-color: #f8f9fa !important;
+    color: #333;
+    font-weight: 600;
+}
+
+#result_list tr:hover {
+    background-color: #f1f8ff;
+}
+
+/* Кнопки (Add, Save, Delete) */
+.button, input[type=submit], input[type=button], .submit-row input, a.button {
+    background: #2ecc71 !important; /* Смарагдовий зелений */
+    color: white !important;
+    border-radius: 5px;
+    padding: 8px 15px;
+    border: none;
+    font-weight: bold;
+    transition: background 0.3s;
+}
+
+.button:hover, input[type=submit]:hover {
+    background: #27ae60 !important; /* Темніший зелений при наведенні */
+}
+
+/* Кнопка видалення - червона */
+.deletelink {
+    background: #e74c3c !important;
+    border-radius: 5px;
+    padding: 8px 15px !important;
+    color: white !important;
+}
+
+/* Поля вводу (форми) */
+input[type=text], input[type=password], input[type=email], select, textarea {
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 8px;
+    width: 100%;
+    max-width: 400px;
+    box-sizing: border-box;
+}
+
+input[type=text]:focus, select:focus {
+    border-color: #2a5298;
+    outline: none;
+    box-shadow: 0 0 5px rgba(42, 82, 152, 0.3);
+}

@@ -1,16 +1,41 @@
 {% extends 'tasks/base.html' %}
 
 {% block content %}
-    <h1>Список усіх задач</h1>
-    
-    <ul>
+    <div class="d-flex justify-content-between align-items-center mb-4 mt-3">
+        <h1>Мої задачі</h1>
+        <a href="{% url 'task_create' %}" class="btn btn-success">➕ Створити задачу</a>
+    </div>
+
+    <div class="row">
         {% for task in tasks %}
-            <li style="margin-bottom: 10px;">
-                <a href="{% url 'task_detail' task.pk %}"><strong>{{ task.title }}</strong></a> 
-                <span style="color: gray;">[Статус: {{ task.get_status_display }}]</span>
-            </li>
+            <div class="col-md-6 mb-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">{{ task.title }}</h5>
+                        
+                        <span class="badge 
+                            {% if task.status == 'done' %}bg-success
+                            {% elif task.status == 'in_progress' %}bg-warning text-dark
+                            {% else %}bg-secondary{% endif %}">
+                            {{ task.get_status_display }}
+                        </span>
+
+                        <p class="card-text text-muted mt-3">{{ task.description|truncatechars:100 }}</p>
+                        
+                        <div class="d-flex justify-content-between align-items-center mt-3">
+                            <a href="{% url 'task_detail' task.pk %}" class="btn btn-outline-primary btn-sm">Детальніше</a>
+                            <a href="{% url 'task_update' task.pk %}" class="btn btn-outline-warning btn-sm">✏️</a>
+                        </div>
+                    </div>
+                    <div class="card-footer text-muted small">
+                        Створено: {{ task.created_at|date:"d.m.Y H:i" }}
+                    </div>
+                </div>
+            </div>
         {% empty %}
-            <li>Задач поки немає. <a href="{% url 'task_create' %}">Створіть першу!</a></li>
+            <div class="col-12">
+                <div class="alert alert-info">Задач поки немає. Створіть свою першу задачу!</div>
+            </div>
         {% endfor %}
-    </ul>
+    </div>
 {% endblock %}

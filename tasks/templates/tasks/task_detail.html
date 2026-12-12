@@ -1,15 +1,36 @@
 {% extends 'tasks/base.html' %}
 
 {% block content %}
-    <h1>{{ task.title }}</h1>
-    
-    <p><strong>Опис:</strong></p>
-    <p style="background: #f4f4f4; padding: 10px;">{{ task.description|default:"Опис відсутній" }}</p>
-    
-    <p><strong>Статус:</strong> {{ task.get_status_display }}</p>
-    <p><strong>Дата створення:</strong> {{ task.created_at|date:"d.m.Y H:i" }}</p>
-    <p><strong>Останнє оновлення:</strong> {{ task.updated_at|date:"d.m.Y H:i" }}</p>
+    <div class="row justify-content-center mt-4">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h2 class="mb-0">{{ task.title }}</h2>
+                    <!-- Кнопка редагування -->
+                    <a href="{% url 'task_update' task.pk %}" class="btn btn-warning btn-sm">✏️ Редагувати</a>
+                </div>
+                <div class="card-body">
+                    <h6 class="text-muted mb-3">Статус:</h6>
+                    <span class="badge fs-6 mb-4
+                        {% if task.status == 'done' %}bg-success
+                        {% elif task.status == 'in_progress' %}bg-warning text-dark
+                        {% else %}bg-secondary{% endif %}">
+                        {{ task.get_status_display }}
+                    </span>
 
-    <br>
-    <a href="{% url 'task_list' %}">⬅ Назад до списку</a>
+                    <h6 class="text-muted">Опис:</h6>
+                    <p class="fs-5">{{ task.description|default:"Опис відсутній"|linebreaks }}</p>
+                    
+                    <hr>
+                    <div class="text-muted small">
+                        <p class="mb-1">Створено: {{ task.created_at|date:"d.m.Y H:i" }}</p>
+                        <p class="mb-0">Оновлено: {{ task.updated_at|date:"d.m.Y H:i" }}</p>
+                    </div>
+                </div>
+                <div class="card-footer bg-white">
+                    <a href="{% url 'task_list' %}" class="btn btn-secondary">⬅ Назад до списку</a>
+                </div>
+            </div>
+        </div>
+    </div>
 {% endblock %}
