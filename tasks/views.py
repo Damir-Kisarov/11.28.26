@@ -4,6 +4,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth import login
 from .models import Task
+from .forms import TaskForm
 
 class TaskListView(LoginRequiredMixin, ListView):
     model = Task
@@ -11,7 +12,7 @@ class TaskListView(LoginRequiredMixin, ListView):
     context_object_name = 'tasks'
 
     def get_queryset(self):
-        return Task.objects.filter(owner=self.request.user)
+        return Task.objects.filter(owner=self.request.user).order_by('status', 'due_date', '-created_at')
 
 class TaskDetailView(LoginRequiredMixin, DetailView):
     model = Task
@@ -19,28 +20,25 @@ class TaskDetailView(LoginRequiredMixin, DetailView):
     context_object_name = 'task'
 
     def get_queryset(self):
-        # Захист: показуємо тільки свої задачі
         return Task.objects.filter(owner=self.request.user)
 
 class TaskCreateView(LoginRequiredMixin, CreateView):
     model = Task
-    fields = ['title', 'description', 'status'] 
+    form_class = TaskForm
     template_name = 'tasks/task_form.html'
-    success_url = reverse_lazy('task_list') 
+    success_url = reverse_lazy('task_list')
 
     def form_valid(self, form):
         form.instance.owner = self.request.user
         return super().form_valid(form)
 
-# НОВЕ VIEW: Редагування задачі
 class TaskUpdateView(LoginRequiredMixin, UpdateView):
     model = Task
-    fields = ['title', 'description', 'status']
-    template_name = 'tasks/task_form.html' # Використовуємо ту саму форму, що і для створення
+    form_class = TaskForm
+    template_name = 'tasks/task_form.html'
     success_url = reverse_lazy('task_list')
 
     def get_queryset(self):
-        # Дозволяємо редагувати лише власні задачі
         return Task.objects.filter(owner=self.request.user)
 
 class RegisterView(CreateView):

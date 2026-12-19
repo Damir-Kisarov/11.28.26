@@ -9,7 +9,7 @@
     <div class="row">
         {% for task in tasks %}
             <div class="col-md-6 mb-4">
-                <div class="card shadow-sm h-100">
+                <div class="card shadow-sm h-100 {% if task.is_overdue %}border-danger{% endif %}">
                     <div class="card-body">
                         <h5 class="card-title">{{ task.title }}</h5>
                         
@@ -20,8 +20,21 @@
                             {{ task.get_status_display }}
                         </span>
 
+                        {% if task.is_overdue %}
+                            <span class="badge bg-danger">Прострочено</span>
+                        {% endif %}
+
                         <p class="card-text text-muted mt-3">{{ task.description|truncatechars:100 }}</p>
                         
+                        <div class="small text-muted mb-3">
+                            {% if task.due_date %}
+                                <div>📅 Виконати до: <strong>{{ task.due_date|date:"d.m.Y H:i" }}</strong></div>
+                            {% endif %}
+                            {% if task.timer_minutes %}
+                                <div>⏱️ Таймер: <strong>{{ task.timer_minutes }} хв.</strong></div>
+                            {% endif %}
+                        </div>
+
                         <div class="d-flex justify-content-between align-items-center mt-3">
                             <a href="{% url 'task_detail' task.pk %}" class="btn btn-outline-primary btn-sm">Детальніше</a>
                             <a href="{% url 'task_update' task.pk %}" class="btn btn-outline-warning btn-sm">✏️</a>

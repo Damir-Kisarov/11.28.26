@@ -6,21 +6,56 @@
             <div class="card shadow">
                 <div class="card-header bg-white d-flex justify-content-between align-items-center">
                     <h2 class="mb-0">{{ task.title }}</h2>
-                    <!-- Кнопка редагування -->
                     <a href="{% url 'task_update' task.pk %}" class="btn btn-warning btn-sm">✏️ Редагувати</a>
                 </div>
                 <div class="card-body">
-                    <h6 class="text-muted mb-3">Статус:</h6>
-                    <span class="badge fs-6 mb-4
-                        {% if task.status == 'done' %}bg-success
-                        {% elif task.status == 'in_progress' %}bg-warning text-dark
-                        {% else %}bg-secondary{% endif %}">
-                        {{ task.get_status_display }}
-                    </span>
+                    <div class="mb-3">
+                        <span class="badge fs-6
+                            {% if task.status == 'done' %}bg-success
+                            {% elif task.status == 'in_progress' %}bg-warning text-dark
+                            {% else %}bg-secondary{% endif %}">
+                            {{ task.get_status_display }}
+                        </span>
+
+                        {% if task.is_overdue %}
+                            <span class="badge bg-danger fs-6 ms-2">⚠️ Прострочено</span>
+                        {% endif %}
+                    </div>
 
                     <h6 class="text-muted">Опис:</h6>
                     <p class="fs-5">{{ task.description|default:"Опис відсутній"|linebreaks }}</p>
                     
+                    <hr>
+
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <h6 class="text-muted">📅 Дата виконання:</h6>
+                            {% if task.due_date %}
+                                <p class="mb-1"><strong>{{ task.due_date|date:"d.m.Y H:i" }}</strong></p>
+                                {% if task.status != 'done' %}
+                                    <small class="text-primary" id="due-countdown" data-due="{{ task.due_date|date:'c' }}">Розрахунок часу...</small>
+                                {% endif %}
+                            {% else %}
+                                <p class="text-muted">Не вказано</p>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-md-6">
+                            <h6 class="text-muted">⏱️ Таймер задачі:</h6>
+                            {% if task.timer_minutes %}
+                                <p class="mb-2"><strong>{{ task.timer_minutes }} хв.</strong></p>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span id="timer-display" class="badge bg-dark fs-6">{{ task.timer_minutes }}:00</span>
+                                    <button type="button" class="btn btn-sm btn-outline-success" id="timer-start">Старт</button>
+                                    <button type="button" class="btn btn-sm btn-outline-warning" id="timer-pause">Пауза</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="timer-reset">Скинути</button>
+                                </div>
+                            {% else %}
+                                <p class="text-muted">Таймер не встановлено</p>
+                            {% endif %}
+                        </div>
+                    </div>
+
                     <hr>
                     <div class="text-muted small">
                         <p class="mb-1">Створено: {{ task.created_at|date:"d.m.Y H:i" }}</p>
@@ -33,4 +68,153 @@
             </div>
         </div>
     </div>
+
+    <script>
+        // 1. Живий відлік до дати виконання
+        const dueEl = document.getElementById('due-countdown');
+        if (dueEl) {
+            const dueDate = new Date(dueEl.dataset.due).getTime();
+            const updateDue = () => {
+                const now = new Date().getTime();
+                const diff = dueDate - now;
+                if (diff <= 0) {
+                    dueEl.textContent = "Час вийшов!";
+                    dueEl.className = "text-danger fw-bold";
+                    return;
+                }
+                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                const secs = Math.floor((diff % (1000 * 60)) / 1000);
+                dueEl.textContent = `Залишилось: ${days}д ${hours}год ${mins}хв ${secs}с`;
+            };
+            updateDue();
+            setInterval(updateDue, 1000);
+        }
+
+        // 2. Таймер із збереженням стану в localStorage
+        const timerDisplay = document.getElementById('timer-display');
+        if (timerDisplay) {
+            const taskId = "{{ task.id }}";
+            const storageKey = "task_timer_" + taskId;
+            const totalSeconds = parseInt("{{ task.timer_minutes|default:0 }}") * 60;
+
+            let remaining = totalSeconds;
+            let running = false;
+            let endTime = null;
+            let interval = null;
+
+            const saveState = () => {
+                localStorage.setItem(storageKey, JSON.stringify({
+                    remaining: remaining,
+                    running: running,
+                    endTime: endTime,
+                    totalSeconds: totalSeconds
+                }));
+            };
+
+            const render = () => {
+                const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+                const s = String(remaining % 60).padStart(2, '0');
+                timerDisplay.textContent = `${m}:${s}`;
+
+                if (remaining <= 0) {
+                    timerDisplay.className = "badge bg-danger fs-6";
+                } else if (running) {
+                    timerDisplay.className = "badge bg-primary fs-6";
+                } else {
+                    timerDisplay.className = "badge bg-dark fs-6";
+                }
+            };
+
+            const startInterval = () => {
+                clearInterval(interval);
+                interval = setInterval(() => {
+                    const now = Date.now();
+                    remaining = Math.max(0, Math.round((endTime - now) / 1000));
+                    render();
+
+                    if (remaining <= 0) {
+                        clearInterval(interval);
+                        interval = null;
+                        running = false;
+                        endTime = null;
+                        saveState();
+                        alert("Час, відведений на задачу, вичерпано!");
+                    }
+                }, 500);
+            };
+
+            // Відновлення збереженого стану при відкритті картки
+            const savedRaw = localStorage.getItem(storageKey);
+            if (savedRaw) {
+                try {
+                    const saved = JSON.parse(savedRaw);
+
+                    // Якщо користувач змінив кількість хвилин у задачі — скидаємо старий таймер
+                    if (saved.totalSeconds !== totalSeconds) {
+                        remaining = totalSeconds;
+                        running = false;
+                        endTime = null;
+                        saveState();
+                    } else {
+                        if (saved.running && saved.endTime) {
+                            remaining = Math.max(0, Math.round((saved.endTime - Date.now()) / 1000));
+                            if (remaining > 0) {
+                                running = true;
+                                endTime = saved.endTime;
+                            } else {
+                                running = false;
+                                endTime = null;
+                            }
+                        } else {
+                            remaining = saved.remaining;
+                            running = false;
+                            endTime = null;
+                        }
+                    }
+                } catch (e) {
+                    console.error("Помилка читання стану таймера", e);
+                }
+            }
+
+            render();
+
+            // Якщо таймер був запущений до виходу зі сторінки — продовжуємо відлік
+            if (running && remaining > 0) {
+                startInterval();
+            }
+
+            document.getElementById('timer-start').addEventListener('click', () => {
+                if (running || remaining <= 0) return;
+                running = true;
+                endTime = Date.now() + remaining * 1000;
+                saveState();
+                render();
+                startInterval();
+            });
+
+            document.getElementById('timer-pause').addEventListener('click', () => {
+                if (!running) return;
+                const now = Date.now();
+                remaining = Math.max(0, Math.round((endTime - now) / 1000));
+                clearInterval(interval);
+                interval = null;
+                running = false;
+                endTime = null;
+                saveState();
+                render();
+            });
+
+            document.getElementById('timer-reset').addEventListener('click', () => {
+                clearInterval(interval);
+                interval = null;
+                running = false;
+                endTime = null;
+                remaining = totalSeconds;
+                saveState();
+                render();
+            });
+        }
+    </script>
 {% endblock %}
