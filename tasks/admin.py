@@ -1,9 +1,10 @@
 from django.contrib import admin
-from .models import Task
+from .models import Task, SiteImage
 
 admin.site.site_header = "Панель керування Task Manager"
 admin.site.site_title = "Task Manager Admin"
 admin.site.index_title = "Ласкаво просимо до керування задачами"
+
 
 @admin.register(Task)
 class TaskAdmin(admin.ModelAdmin):
@@ -23,3 +24,9 @@ class TaskAdmin(admin.ModelAdmin):
         css = {
             'all': ('admin/custom_admin.css',)
         }
+
+
+@admin.register(SiteImage)
+class SiteImageAdmin(admin.ModelAdmin):
+    list_display = ('title', 'owner', 'pos_x', 'pos_y', 'rotation', 'scale', 'z_index', 'uploaded_at')
+    list_filter = ('owner', 'uploaded_at')

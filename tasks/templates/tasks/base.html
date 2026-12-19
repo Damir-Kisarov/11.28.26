@@ -1,40 +1,992 @@
 <!DOCTYPE html>
-<html lang="uk">
+<html lang="uk" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Менеджер задач</title>
-    <!-- Підключаємо Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
+    <style>
+        :root {
+            --site-accent: #0d6efd;
+        }
 
-    <!-- Навігаційна панель -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+        html, body {
+            min-height: 100%;
+        }
+
+        body {
+            position: relative;
+            margin: 0;
+        }
+
+        .navbar-site {
+            background-color: var(--site-accent) !important;
+            transition: background-color 0.25s ease;
+        }
+
+        /* Полотно малювання по сторінці */
+        #site-paint-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1050;
+            pointer-events: none;
+        }
+
+        #site-paint-canvas.paint-active {
+            pointer-events: auto;
+            cursor: crosshair;
+        }
+
+        body.paint-mode-active .navbar,
+        body.paint-mode-active a,
+        body.paint-mode-active button,
+        body.paint-mode-active input,
+        body.paint-mode-active select,
+        body.paint-mode-active textarea,
+        body.paint-mode-active label,
+        body.paint-mode-active .btn {
+            position: relative;
+            z-index: 1090;
+        }
+
+        /* Шар для плаваючих картинок */
+        #floating-images-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 0;
+            height: 0;
+            z-index: 1060;
+            pointer-events: none;
+        }
+
+        .floating-image {
+            position: absolute;
+            width: 170px;
+            transform-origin: center center;
+            pointer-events: auto;
+            user-select: none;
+            touch-action: none;
+            cursor: grab;
+        }
+
+        .floating-image.dragging {
+            cursor: grabbing;
+        }
+
+        body.paint-mode-active .floating-image {
+            cursor: crosshair;
+        }
+
+        .floating-image img {
+            width: 100%;
+            height: auto;
+            display: block;
+            border-radius: 8px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+            pointer-events: none;
+        }
+
+        /* Внутрішнє полотно для малювання на картинці */
+        .floating-image .image-draw-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            border-radius: 8px;
+        }
+
+        .floating-image.selected img {
+            outline: 3px solid #0d6efd;
+            outline-offset: 2px;
+        }
+
+        .floating-controls {
+            position: absolute;
+            top: -38px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            gap: 6px;
+            z-index: 10;
+        }
+
+        .floating-image.selected .floating-controls {
+            display: flex;
+        }
+
+        .ctrl-btn {
+            border: none;
+            background: rgba(20, 20, 20, 0.85);
+            color: #fff;
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            font-size: 15px;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+
+        .ctrl-btn:hover {
+            background: #0d6efd;
+        }
+
+        .ctrl-btn.delete-btn:hover {
+            background: #dc3545;
+        }
+
+        .resize-handle {
+            position: absolute;
+            right: -10px;
+            bottom: -10px;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: #0d6efd;
+            color: #fff;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            cursor: nwse-resize;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+            z-index: 10;
+            touch-action: none;
+        }
+
+        .floating-image.selected .resize-handle {
+            display: flex;
+        }
+
+        /* Панель інструментів малювання */
+        #paint-widget {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            z-index: 1200;
+            width: 230px;
+            border-radius: 14px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #color-wheel {
+            width: 130px;
+            height: 130px;
+            border-radius: 50%;
+            cursor: crosshair;
+            display: block;
+            margin: 0 auto;
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25);
+        }
+
+        .color-preview-dot {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            box-shadow: 0 0 4px rgba(0,0,0,0.4);
+            display: inline-block;
+        }
+    </style>
+    <script>
+        (function () {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-bs-theme', savedTheme);
+
+            const savedAccent = localStorage.getItem('site_accent_color');
+            if (savedAccent) {
+                document.documentElement.style.setProperty('--site-accent', savedAccent);
+            }
+        })();
+    </script>
+</head>
+<body class="bg-body">
+
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-site mb-4 shadow-sm">
         <div class="container">
             <a class="navbar-brand" href="{% url 'task_list' %}">📝 Task Manager</a>
-            <div class="d-flex align-items-center text-white">
+            <div class="d-flex align-items-center text-white flex-wrap gap-2">
+                <button id="theme-toggle" type="button" class="btn btn-outline-light btn-sm">🌙 Тема</button>
+
                 {% if user.is_authenticated %}
-                    <span class="me-3">Привіт, <strong>{{ user.username }}</strong>!</span>
+                    <span class="small">Привіт, <strong>{{ user.username }}</strong>!</span>
                     <form action="{% url 'logout' %}" method="post" class="m-0">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-outline-light btn-sm">Вийти</button>
                     </form>
                 {% else %}
-                    <a href="{% url 'login' %}" class="btn btn-outline-light btn-sm me-2">Увійти</a>
-                    <a href="{% url 'register' %}" class="btn btn-primary btn-sm">Реєстрація</a>
+                    <a href="{% url 'login' %}" class="btn btn-outline-light btn-sm">Увійти</a>
+                    <a href="{% url 'register' %}" class="btn btn-light btn-sm text-primary fw-bold">Реєстрація</a>
                 {% endif %}
             </div>
         </div>
     </nav>
 
-    <!-- Основний контент -->
-    <div class="container">
+    <div class="container pb-5">
         {% block content %}
         {% endblock %}
     </div>
 
-    <!-- Підключаємо Bootstrap JS (для випадаючих меню тощо) -->
+    <!-- Полотно малювання по сторінці -->
+    <canvas id="site-paint-canvas"></canvas>
+
+    <!-- Плаваючі картинки -->
+    <div id="floating-images-layer"></div>
+
+    <!-- Панель кольорів/пензля + кнопка завантаження картинки -->
+    <div id="paint-widget" class="card bg-body text-body border">
+        <div class="card-header py-2 px-3 d-flex justify-content-between align-items-center">
+            <span class="fw-bold small">🎨 Кольори та пензель</span>
+            <button type="button" class="btn-close btn-sm" id="toggle-paint-panel" title="Згорнути/Розгорнути"></button>
+        </div>
+        <div class="card-body p-3" id="paint-panel-body">
+            <canvas id="color-wheel" width="130" height="130" title="Клікніть, щоб вибрати колір"></canvas>
+
+            <div class="d-flex align-items-center justify-content-between mt-3">
+                <span class="small text-muted">Вибраний колір:</span>
+                <div class="d-flex align-items-center gap-2">
+                    <span id="selected-color-preview" class="color-preview-dot" style="background:#0d6efd;"></span>
+                    <span id="selected-color-hex" class="small">#0d6efd</span>
+                </div>
+            </div>
+
+            <div class="mt-2">
+                <label for="brush-size" class="form-label small mb-1">
+                    Товщина пензля: <strong id="brush-size-val">6</strong> px
+                </label>
+                <input type="range" class="form-range" id="brush-size" min="2" max="30" value="6">
+            </div>
+
+            <div class="d-grid gap-2 mt-2">
+                {% if user.is_authenticated %}
+                    <button type="button" id="btn-upload-image" class="btn btn-sm btn-outline-primary">
+                        📤 Завантажити картинку
+                    </button>
+                    <input type="file" id="image-upload-input" accept="image/*" class="d-none">
+                {% endif %}
+
+                <button type="button" id="btn-toggle-draw" class="btn btn-sm btn-primary">
+                    ✏️ Малювати на сайті
+                </button>
+                <div class="d-flex gap-2">
+                    <button type="button" id="btn-eraser" class="btn btn-sm btn-outline-secondary flex-fill">
+                        🧽 Ластик
+                    </button>
+                    <button type="button" id="btn-clear-paint" class="btn btn-sm btn-outline-danger flex-fill" title="Очищає малюнок на вибраній картинці або на сторінці">
+                        🗑️ Очистити
+                    </button>
+                </div>
+                <button type="button" id="btn-apply-site-color" class="btn btn-sm btn-outline-success">
+                    🎨 Пофарбувати сайт цим кольором
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        /* CSRF helper */
+        function getCookie(name) {
+            const value = `; ${document.cookie}`;
+            const parts = value.split(`; ${name}=`);
+            if (parts.length === 2) return parts.pop().split(';').shift();
+            return '';
+        }
+
+        /* Спільний стан для малювання */
+        let isDrawingMode = false;
+        let isEraser = false;
+        let selectedColor = localStorage.getItem('picker_color') || '#0d6efd';
+        let brushSize = 6;
+
+        /* 1. Темна / світла тема */
+        const themeBtn = document.getElementById('theme-toggle');
+        const currentTheme = () => document.documentElement.getAttribute('data-bs-theme');
+
+        const updateThemeBtn = () => {
+            if (themeBtn) {
+                themeBtn.textContent = currentTheme() === 'dark' ? '☀️ Світла' : '🌙 Темна';
+            }
+        };
+        updateThemeBtn();
+
+        themeBtn?.addEventListener('click', () => {
+            const nextTheme = currentTheme() === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-bs-theme', nextTheme);
+            localStorage.setItem('theme', nextTheme);
+            updateThemeBtn();
+        });
+
+        /* 2. Малювання по сайту */
+        (function initSitePainter() {
+            const wheel = document.getElementById('color-wheel');
+            const wheelCtx = wheel.getContext('2d');
+            const previewDot = document.getElementById('selected-color-preview');
+            const hexLabel = document.getElementById('selected-color-hex');
+            const brushRange = document.getElementById('brush-size');
+            const brushVal = document.getElementById('brush-size-val');
+            const drawBtn = document.getElementById('btn-toggle-draw');
+            const eraserBtn = document.getElementById('btn-eraser');
+            const clearBtn = document.getElementById('btn-clear-paint');
+            const applySiteColorBtn = document.getElementById('btn-apply-site-color');
+            const togglePanelBtn = document.getElementById('toggle-paint-panel');
+            const panelBody = document.getElementById('paint-panel-body');
+            const canvas = document.getElementById('site-paint-canvas');
+            const ctx = canvas.getContext('2d');
+
+            let drawing = false;
+            let lastPoint = null;
+            let currentStroke = null;
+
+            function drawColorWheel() {
+                const size = wheel.width;
+                const radius = size / 2;
+                for (let y = 0; y < size; y++) {
+                    for (let x = 0; x < size; x++) {
+                        const dx = x - radius;
+                        const dy = y - radius;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+                        if (dist <= radius) {
+                            let angle = Math.atan2(dy, dx) * (180 / Math.PI);
+                            if (angle < 0) angle += 360;
+                            const saturation = Math.min(100, (dist / radius) * 100);
+                            wheelCtx.fillStyle = `hsl(${angle}, ${saturation}%, 50%)`;
+                            wheelCtx.fillRect(x, y, 1, 1);
+                        }
+                    }
+                }
+            }
+            drawColorWheel();
+
+            function updateColorUI(hex) {
+                selectedColor = hex;
+                previewDot.style.background = hex;
+                hexLabel.textContent = hex;
+                localStorage.setItem('picker_color', hex);
+            }
+            updateColorUI(selectedColor);
+
+            wheel.addEventListener('click', (e) => {
+                const rect = wheel.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const radius = wheel.width / 2;
+                const dx = x - radius;
+                const dy = y - radius;
+                let angle = Math.atan2(dy, dx) * (180 / Math.PI);
+                if (angle < 0) angle += 360;
+                const dist = Math.min(radius, Math.sqrt(dx * dx + dy * dy));
+                const saturation = Math.round((dist / radius) * 100);
+                updateColorUI(hslToHex(angle, saturation, 50));
+            });
+
+            function hslToHex(h, s, l) {
+                l /= 100;
+                const a = s * Math.min(l, 1 - l) / 100;
+                const f = n => {
+                    const k = (n + h / 30) % 12;
+                    const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+                    return Math.round(255 * color).toString(16).padStart(2, '0');
+                };
+                return `#${f(0)}${f(8)}${f(4)}`;
+            }
+
+            brushRange.addEventListener('input', () => {
+                brushSize = parseInt(brushRange.value, 10);
+                brushVal.textContent = brushSize;
+            });
+
+            function getStrokes() {
+                return JSON.parse(localStorage.getItem('site_paint_strokes') || '[]');
+            }
+            function saveStroke(stroke) {
+                const strokes = getStrokes();
+                strokes.push(stroke);
+                if (strokes.length > 400) strokes.shift();
+                localStorage.setItem('site_paint_strokes', JSON.stringify(strokes));
+            }
+
+            function drawStroke(stroke) {
+                ctx.save();
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.lineWidth = stroke.size;
+                if (stroke.erase) {
+                    ctx.globalCompositeOperation = 'destination-out';
+                    ctx.strokeStyle = 'rgba(0,0,0,1)';
+                } else {
+                    ctx.globalCompositeOperation = 'source-over';
+                    ctx.strokeStyle = stroke.color;
+                }
+                ctx.beginPath();
+                const pts = stroke.points;
+                if (pts.length === 1) {
+                    ctx.arc(pts[0].x, pts[0].y, stroke.size / 2, 0, Math.PI * 2);
+                    ctx.fillStyle = stroke.erase ? 'rgba(0,0,0,1)' : stroke.color;
+                    ctx.fill();
+                } else {
+                    ctx.moveTo(pts[0].x, pts[0].y);
+                    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            function redrawSavedStrokes(strokes) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                strokes.forEach(drawStroke);
+            }
+
+            function getMaxStrokeY(strokes) {
+                let maxY = 0;
+                for (const s of strokes) {
+                    for (const p of s.points) if (p.y > maxY) maxY = p.y;
+                }
+                return maxY;
+            }
+
+            function resizeCanvas() {
+                const savedStrokes = getStrokes();
+                const maxStrokeY = getMaxStrokeY(savedStrokes);
+                const docWidth = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth, window.innerWidth);
+                const docHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, window.innerHeight, maxStrokeY + 100);
+
+                canvas.width = docWidth;
+                canvas.height = docHeight;
+                canvas.style.width = docWidth + 'px';
+                canvas.style.height = docHeight + 'px';
+                redrawSavedStrokes(savedStrokes);
+            }
+
+            function setDrawMode(active) {
+                isDrawingMode = active;
+                canvas.classList.toggle('paint-active', active);
+                document.body.classList.toggle('paint-mode-active', active);
+                drawBtn.classList.toggle('btn-danger', active);
+                drawBtn.classList.toggle('btn-primary', !active);
+                drawBtn.textContent = active ? '⏹ Вийти з режиму малювання' : '✏️ Малювати на сайті';
+            }
+
+            drawBtn.addEventListener('click', () => setDrawMode(!isDrawingMode));
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && isDrawingMode) setDrawMode(false);
+            });
+
+            eraserBtn.addEventListener('click', () => {
+                isEraser = !isEraser;
+                eraserBtn.classList.toggle('active', isEraser);
+                eraserBtn.classList.toggle('btn-danger', isEraser);
+                eraserBtn.classList.toggle('btn-outline-secondary', !isEraser);
+            });
+
+            clearBtn.addEventListener('click', () => {
+                const selectedImg = document.querySelector('.floating-image.selected');
+                if (selectedImg && window.clearSelectedImageDrawing && window.clearSelectedImageDrawing()) {
+                    return;
+                }
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                localStorage.removeItem('site_paint_strokes');
+                resizeCanvas();
+            });
+
+            applySiteColorBtn.addEventListener('click', () => {
+                document.documentElement.style.setProperty('--site-accent', selectedColor);
+                localStorage.setItem('site_accent_color', selectedColor);
+            });
+
+            togglePanelBtn.addEventListener('click', () => {
+                panelBody.classList.toggle('d-none');
+            });
+
+            function getPos(e) {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return { x: clientX - rect.left, y: clientY - rect.top };
+            }
+
+            function startDraw(e) {
+                if (!isDrawingMode) return;
+                e.preventDefault();
+                drawing = true;
+                const pos = getPos(e);
+                lastPoint = pos;
+                currentStroke = { color: selectedColor, size: brushSize, erase: isEraser, points: [pos] };
+                drawStroke(currentStroke);
+            }
+
+            function moveDraw(e) {
+                if (!drawing || !isDrawingMode) return;
+                e.preventDefault();
+                const pos = getPos(e);
+                if (currentStroke) {
+                    currentStroke.points.push(pos);
+                    ctx.save();
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.lineWidth = currentStroke.size;
+                    if (currentStroke.erase) {
+                        ctx.globalCompositeOperation = 'destination-out';
+                        ctx.strokeStyle = 'rgba(0,0,0,1)';
+                    } else {
+                        ctx.globalCompositeOperation = 'source-over';
+                        ctx.strokeStyle = currentStroke.color;
+                    }
+                    ctx.beginPath();
+                    ctx.moveTo(lastPoint.x, lastPoint.y);
+                    ctx.lineTo(pos.x, pos.y);
+                    ctx.stroke();
+                    ctx.restore();
+                    lastPoint = pos;
+                }
+            }
+
+            function endDraw() {
+                if (!drawing) return;
+                drawing = false;
+                if (currentStroke) {
+                    saveStroke(currentStroke);
+                    currentStroke = null;
+                    resizeCanvas();
+                }
+                lastPoint = null;
+            }
+
+            canvas.addEventListener('mousedown', startDraw);
+            canvas.addEventListener('mousemove', moveDraw);
+            window.addEventListener('mouseup', endDraw);
+
+            canvas.addEventListener('touchstart', startDraw, { passive: false });
+            canvas.addEventListener('touchmove', moveDraw, { passive: false });
+            window.addEventListener('touchend', endDraw);
+
+            window.addEventListener('resize', resizeCanvas);
+            window.addEventListener('load', () => {
+                resizeCanvas();
+                setTimeout(resizeCanvas, 150);
+            });
+            resizeCanvas();
+        })();
+
+        /* 3. Завантаження та переміщення/поворот/масштаб картинок + малювання на них */
+        (function initFloatingImages() {
+            const layer = document.getElementById('floating-images-layer');
+            const uploadBtn = document.getElementById('btn-upload-image');
+            const uploadInput = document.getElementById('image-upload-input');
+
+            let maxZ = 1060;
+            let imageDrawing = false;
+            let currentImageStroke = null;
+
+            function getImageStrokes(id) {
+                return JSON.parse(localStorage.getItem('site_image_strokes_' + id) || '[]');
+            }
+
+            function saveImageStroke(id, stroke) {
+                const strokes = getImageStrokes(id);
+                strokes.push(stroke);
+                if (strokes.length > 300) strokes.shift();
+                localStorage.setItem('site_image_strokes_' + id, JSON.stringify(strokes));
+            }
+
+            function drawImageStrokeOnCtx(ictx, stroke) {
+                ictx.save();
+                ictx.lineCap = 'round';
+                ictx.lineJoin = 'round';
+                ictx.lineWidth = stroke.size;
+                if (stroke.erase) {
+                    ictx.globalCompositeOperation = 'destination-out';
+                    ictx.strokeStyle = 'rgba(0,0,0,1)';
+                } else {
+                    ictx.globalCompositeOperation = 'source-over';
+                    ictx.strokeStyle = stroke.color;
+                }
+                ictx.beginPath();
+                const pts = stroke.points;
+                if (pts.length === 1) {
+                    ictx.arc(pts[0].x, pts[0].y, stroke.size / 2, 0, Math.PI * 2);
+                    ictx.fillStyle = stroke.erase ? 'rgba(0,0,0,1)' : stroke.color;
+                    ictx.fill();
+                } else {
+                    ictx.moveTo(pts[0].x, pts[0].y);
+                    for (let i = 1; i < pts.length; i++) ictx.lineTo(pts[i].x, pts[i].y);
+                    ictx.stroke();
+                }
+                ictx.restore();
+            }
+
+            function redrawImageCanvas(canvas, id) {
+                const ictx = canvas.getContext('2d');
+                ictx.clearRect(0, 0, canvas.width, canvas.height);
+                getImageStrokes(id).forEach(s => drawImageStrokeOnCtx(ictx, s));
+            }
+
+            function clearImageDrawing(el) {
+                const canvas = el.querySelector('.image-draw-canvas');
+                if (!canvas) return;
+                const ictx = canvas.getContext('2d');
+                ictx.clearRect(0, 0, canvas.width, canvas.height);
+                localStorage.removeItem('site_image_strokes_' + el.dataset.id);
+            }
+
+            window.clearSelectedImageDrawing = () => {
+                const sel = document.querySelector('.floating-image.selected');
+                if (sel) {
+                    clearImageDrawing(sel);
+                    return true;
+                }
+                return false;
+            };
+
+            function getImageLocalPos(el, canvas, ev) {
+                const rect = el.getBoundingClientRect();
+                const W = el.offsetWidth || 170;
+                const H = el.offsetHeight || 170;
+
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                const scale = parseFloat(el.dataset.scale || '1');
+                const rot = parseFloat(el.dataset.rotation || '0') * Math.PI / 180;
+
+                let dx = (ev.clientX - cx) / scale;
+                let dy = (ev.clientY - cy) / scale;
+
+                const cos = Math.cos(-rot);
+                const sin = Math.sin(-rot);
+                const lx = dx * cos - dy * sin;
+                const ly = dx * sin + dy * cos;
+
+                const x = W / 2 + lx;
+                const y = H / 2 + ly;
+
+                return {
+                    x: x * (canvas.width / W),
+                    y: y * (canvas.height / H)
+                };
+            }
+
+            function applyTransform(el) {
+                const rot = parseFloat(el.dataset.rotation || '0');
+                const sc = parseFloat(el.dataset.scale || '1');
+                el.style.transform = `rotate(${rot}deg) scale(${sc})`;
+            }
+
+            function saveTransform(el) {
+                const id = el.dataset.id;
+                if (!id) return;
+                const payload = {
+                    pos_x: parseFloat(el.style.left) || 0,
+                    pos_y: parseFloat(el.style.top) || 0,
+                    rotation: parseFloat(el.dataset.rotation || '0'),
+                    scale: parseFloat(el.dataset.scale || '1'),
+                    z_index: parseInt(el.dataset.zIndex || '1', 10)
+                };
+                fetch(`/image/${id}/transform/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify(payload)
+                }).catch(err => console.error('Помилка збереження картинки:', err));
+            }
+
+            function selectImage(el) {
+                document.querySelectorAll('.floating-image.selected').forEach(i => i.classList.remove('selected'));
+                el.classList.add('selected');
+                maxZ += 1;
+                el.style.zIndex = maxZ;
+                el.dataset.zIndex = maxZ;
+            }
+
+            function initImageCanvas(el, img, canvas, id) {
+                const resizeCanvasToImg = () => {
+                    const w = img.clientWidth || 170;
+                    const h = img.clientHeight || 170;
+                    canvas.width = w;
+                    canvas.height = h;
+                    redrawImageCanvas(canvas, id);
+                };
+                if (img.complete && img.naturalWidth > 0) {
+                    resizeCanvasToImg();
+                } else {
+                    img.addEventListener('load', resizeCanvasToImg);
+                }
+            }
+
+            function createFloatingImage(data) {
+                const el = document.createElement('div');
+                el.className = 'floating-image';
+                el.dataset.id = data.id;
+                el.dataset.rotation = data.rotation || 0;
+                el.dataset.scale = data.scale || 1;
+                el.dataset.zIndex = data.z_index || 1;
+                el.style.left = (data.pos_x ?? 120) + 'px';
+                el.style.top = (data.pos_y ?? 120) + 'px';
+                el.style.zIndex = 1060 + (data.z_index || 1);
+
+                if (1060 + (data.z_index || 1) > maxZ) {
+                    maxZ = 1060 + (data.z_index || 1);
+                }
+
+                const img = document.createElement('img');
+                img.src = data.url;
+                img.alt = data.title || '';
+                img.draggable = false;
+                el.appendChild(img);
+
+                const drawCanvas = document.createElement('canvas');
+                drawCanvas.className = 'image-draw-canvas';
+                el.appendChild(drawCanvas);
+
+                // Дві стрілки повороту + видалення
+                const controls = document.createElement('div');
+                controls.className = 'floating-controls';
+
+                const btnLeft = document.createElement('button');
+                btnLeft.type = 'button';
+                btnLeft.className = 'ctrl-btn';
+                btnLeft.title = 'Повернути вліво';
+                btnLeft.textContent = '↺';
+
+                const btnRight = document.createElement('button');
+                btnRight.type = 'button';
+                btnRight.className = 'ctrl-btn';
+                btnRight.title = 'Повернути вправо';
+                btnRight.textContent = '↻';
+
+                const btnDel = document.createElement('button');
+                btnDel.type = 'button';
+                btnDel.className = 'ctrl-btn delete-btn';
+                btnDel.title = 'Видалити картинку';
+                btnDel.textContent = '🗑️';
+
+                controls.append(btnLeft, btnRight, btnDel);
+                el.appendChild(controls);
+
+                // Одна ручка збільшення/зменшення
+                const resizeHandle = document.createElement('div');
+                resizeHandle.className = 'resize-handle';
+                resizeHandle.title = 'Збільшити / зменшити';
+                resizeHandle.textContent = '⤢';
+                el.appendChild(resizeHandle);
+
+                applyTransform(el);
+                layer.appendChild(el);
+                initImageCanvas(el, img, drawCanvas, data.id);
+                selectImage(el);
+
+                // Поворот кнопками
+                btnLeft.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    let rot = parseFloat(el.dataset.rotation || '0') - 15;
+                    el.dataset.rotation = rot;
+                    applyTransform(el);
+                    saveTransform(el);
+                });
+
+                btnRight.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    let rot = parseFloat(el.dataset.rotation || '0') + 15;
+                    el.dataset.rotation = rot;
+                    applyTransform(el);
+                    saveTransform(el);
+                });
+
+                // Видалення
+                btnDel.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    fetch(`/image/${el.dataset.id}/delete/`, {
+                        method: 'POST',
+                        headers: { 'X-CSRFToken': getCookie('csrftoken') },
+                        credentials: 'same-origin'
+                    }).then(() => el.remove()).catch(console.error);
+                });
+
+                // Pointerdown: або малювання на картинці (якщо режим малювання), або перетягування
+                el.addEventListener('pointerdown', (e) => {
+                    if (e.target.closest('.ctrl-btn') || e.target.closest('.resize-handle')) return;
+
+                    selectImage(el);
+
+                    if (isDrawingMode) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        el.setPointerCapture(e.pointerId);
+
+                        const ictx = drawCanvas.getContext('2d');
+                        const pos = getImageLocalPos(el, drawCanvas, e);
+
+                        imageDrawing = true;
+                        currentImageStroke = {
+                            color: selectedColor,
+                            size: brushSize,
+                            erase: isEraser,
+                            points: [pos]
+                        };
+                        drawImageStrokeOnCtx(ictx, currentImageStroke);
+
+                        const onMove = (ev) => {
+                            if (!imageDrawing) return;
+                            ev.preventDefault();
+                            const p = getImageLocalPos(el, drawCanvas, ev);
+                            currentImageStroke.points.push(p);
+
+                            ictx.save();
+                            ictx.lineCap = 'round';
+                            ictx.lineJoin = 'round';
+                            ictx.lineWidth = currentImageStroke.size;
+                            if (currentImageStroke.erase) {
+                                ictx.globalCompositeOperation = 'destination-out';
+                                ictx.strokeStyle = 'rgba(0,0,0,1)';
+                            } else {
+                                ictx.globalCompositeOperation = 'source-over';
+                                ictx.strokeStyle = currentImageStroke.color;
+                            }
+                            const pts = currentImageStroke.points;
+                            const prev = pts[pts.length - 2];
+                            ictx.beginPath();
+                            ictx.moveTo(prev.x, prev.y);
+                            ictx.lineTo(p.x, p.y);
+                            ictx.stroke();
+                            ictx.restore();
+                        };
+
+                        const onUp = () => {
+                            imageDrawing = false;
+                            if (currentImageStroke) {
+                                saveImageStroke(el.dataset.id, currentImageStroke);
+                                currentImageStroke = null;
+                            }
+                            el.removeEventListener('pointermove', onMove);
+                            el.removeEventListener('pointerup', onUp);
+                        };
+
+                        el.addEventListener('pointermove', onMove);
+                        el.addEventListener('pointerup', onUp);
+                        return;
+                    }
+
+                    // Звичайне перетягування картинки
+                    e.preventDefault();
+                    el.setPointerCapture(e.pointerId);
+                    el.classList.add('dragging');
+
+                    const startX = e.clientX;
+                    const startY = e.clientY;
+                    const startLeft = parseFloat(el.style.left) || 0;
+                    const startTop = parseFloat(el.style.top) || 0;
+
+                    const onMove = (ev) => {
+                        const newLeft = Math.max(0, startLeft + (ev.clientX - startX));
+                        const newTop = Math.max(0, startTop + (ev.clientY - startY));
+                        el.style.left = newLeft + 'px';
+                        el.style.top = newTop + 'px';
+                    };
+
+                    const onUp = () => {
+                        el.classList.remove('dragging');
+                        el.removeEventListener('pointermove', onMove);
+                        el.removeEventListener('pointerup', onUp);
+                        saveTransform(el);
+                    };
+
+                    el.addEventListener('pointermove', onMove);
+                    el.addEventListener('pointerup', onUp);
+                });
+
+                // Зміна розміру (збільшення/зменшення)
+                resizeHandle.addEventListener('pointerdown', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    resizeHandle.setPointerCapture(e.pointerId);
+
+                    const startX = e.clientX;
+                    const startY = e.clientY;
+                    const startScale = parseFloat(el.dataset.scale || '1');
+
+                    const onMove = (ev) => {
+                        const delta = (ev.clientX - startX) + (ev.clientY - startY);
+                        let newScale = startScale + delta / 220;
+                        newScale = Math.max(0.3, Math.min(3.0, newScale));
+                        el.dataset.scale = newScale;
+                        applyTransform(el);
+                    };
+
+                    const onUp = () => {
+                        resizeHandle.removeEventListener('pointermove', onMove);
+                        resizeHandle.removeEventListener('pointerup', onUp);
+                        saveTransform(el);
+                    };
+
+                    resizeHandle.addEventListener('pointermove', onMove);
+                    resizeHandle.addEventListener('pointerup', onUp);
+                });
+            }
+
+            // Клік поза картинками — зняти виділення
+            document.addEventListener('pointerdown', (e) => {
+                if (!e.target.closest('.floating-image') && !e.target.closest('#paint-widget')) {
+                    document.querySelectorAll('.floating-image.selected').forEach(i => i.classList.remove('selected'));
+                }
+            });
+
+            // Завантаження нової картинки
+            uploadBtn?.addEventListener('click', () => uploadInput.click());
+
+            uploadInput?.addEventListener('change', () => {
+                const file = uploadInput.files[0];
+                if (!file) return;
+
+                const formData = new FormData();
+                formData.append('image', file);
+
+                const centerX = Math.max(40, Math.round(window.scrollX + window.innerWidth / 2 - 85));
+                const centerY = Math.max(40, Math.round(window.scrollY + window.innerHeight / 2 - 85));
+                formData.append('pos_x', centerX);
+                formData.append('pos_y', centerY);
+
+                fetch('/image/upload/', {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': getCookie('csrftoken') },
+                    credentials: 'same-origin',
+                    body: formData
+                })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.ok) {
+                            createFloatingImage(data);
+                        } else {
+                            alert(data.error || 'Помилка завантаження');
+                        }
+                    })
+                    .catch(err => console.error('Помилка завантаження:', err))
+                    .finally(() => {
+                        uploadInput.value = '';
+                    });
+            });
+
+            // Підвантаження збережених картинок
+            fetch('/images/', { credentials: 'same-origin' })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.images && data.images.length) {
+                        data.images.forEach(img => createFloatingImage(img));
+                        document.querySelectorAll('.floating-image.selected').forEach(i => i.classList.remove('selected'));
+                    }
+                })
+                .catch(err => console.error('Помилка завантаження картинок:', err));
+        })();
+    </script>
 </body>
 </html>

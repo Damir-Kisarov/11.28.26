@@ -4,9 +4,12 @@
     <div class="row justify-content-center mt-4">
         <div class="col-md-8">
             <div class="card shadow">
-                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="mb-0">{{ task.title }}</h2>
-                    <a href="{% url 'task_update' task.pk %}" class="btn btn-warning btn-sm">✏️ Редагувати</a>
+                    <div class="d-flex gap-2">
+                        <a href="{% url 'task_update' task.pk %}" class="btn btn-warning btn-sm">✏️ Редагувати</a>
+                        <a href="{% url 'task_delete' task.pk %}" class="btn btn-danger btn-sm">🗑️ Видалити</a>
+                    </div>
                 </div>
                 <div class="card-body">
                     <div class="mb-3">
@@ -21,6 +24,12 @@
                             <span class="badge bg-danger fs-6 ms-2">⚠️ Прострочено</span>
                         {% endif %}
                     </div>
+
+                    {% if task.image %}
+                        <div class="mb-3">
+                            <img src="{{ task.image.url }}" alt="{{ task.title }}" class="img-fluid rounded shadow-sm" style="max-height: 400px; object-fit: contain;">
+                        </div>
+                    {% endif %}
 
                     <h6 class="text-muted">Опис:</h6>
                     <p class="fs-5">{{ task.description|default:"Опис відсутній"|linebreaks }}</p>
@@ -45,7 +54,7 @@
                             {% if task.timer_minutes %}
                                 <p class="mb-2"><strong>{{ task.timer_minutes }} хв.</strong></p>
                                 <div class="d-flex align-items-center gap-2">
-                                    <span id="timer-display" class="badge bg-dark fs-6">{{ task.timer_minutes }}:00</span>
+                                    <span id="timer-display" class="badge bg-secondary fs-6">{{ task.timer_minutes }}:00</span>
                                     <button type="button" class="btn btn-sm btn-outline-success" id="timer-start">Старт</button>
                                     <button type="button" class="btn btn-sm btn-outline-warning" id="timer-pause">Пауза</button>
                                     <button type="button" class="btn btn-sm btn-outline-secondary" id="timer-reset">Скинути</button>
@@ -62,7 +71,7 @@
                         <p class="mb-0">Оновлено: {{ task.updated_at|date:"d.m.Y H:i" }}</p>
                     </div>
                 </div>
-                <div class="card-footer bg-white">
+                <div class="card-footer">
                     <a href="{% url 'task_list' %}" class="btn btn-secondary">⬅ Назад до списку</a>
                 </div>
             </div>
@@ -70,7 +79,6 @@
     </div>
 
     <script>
-        // 1. Живий відлік до дати виконання
         const dueEl = document.getElementById('due-countdown');
         if (dueEl) {
             const dueDate = new Date(dueEl.dataset.due).getTime();
@@ -92,7 +100,6 @@
             setInterval(updateDue, 1000);
         }
 
-        // 2. Таймер із збереженням стану в localStorage
         const timerDisplay = document.getElementById('timer-display');
         if (timerDisplay) {
             const taskId = "{{ task.id }}";
@@ -123,7 +130,7 @@
                 } else if (running) {
                     timerDisplay.className = "badge bg-primary fs-6";
                 } else {
-                    timerDisplay.className = "badge bg-dark fs-6";
+                    timerDisplay.className = "badge bg-secondary fs-6";
                 }
             };
 
@@ -145,13 +152,10 @@
                 }, 500);
             };
 
-            // Відновлення збереженого стану при відкритті картки
             const savedRaw = localStorage.getItem(storageKey);
             if (savedRaw) {
                 try {
                     const saved = JSON.parse(savedRaw);
-
-                    // Якщо користувач змінив кількість хвилин у задачі — скидаємо старий таймер
                     if (saved.totalSeconds !== totalSeconds) {
                         remaining = totalSeconds;
                         running = false;
@@ -180,7 +184,6 @@
 
             render();
 
-            // Якщо таймер був запущений до виходу зі сторінки — продовжуємо відлік
             if (running && remaining > 0) {
                 startInterval();
             }
